@@ -17,7 +17,7 @@ import { AUTH_CHANGE_EVENT, loadAppState } from 'src/lib/appState'
 type NotificationItem = {
   id: string
   title: string
-  duration: number
+  timeLabel: string
   headline: string
   description: string
   reward?: string
@@ -31,12 +31,13 @@ type NotificationItem = {
 }
 
 const GAP_MS = 30_000
+const FALLBACK_SECONDS = 8
 
 const NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'ai-bot',
     title: 'AI BOT TRADING',
-    duration: 60,
+    timeLabel: '60s',
     headline: 'Liora Volatility 23',
     description: 'Balanced Dual Swing Signal',
     action: 'Trade',
@@ -50,7 +51,7 @@ const NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'ads-status',
     title: 'Ads Status',
-    duration: 10,
+    timeLabel: '10s',
     headline: 'Liora Merchant Desk',
     description: 'Partner Status Campaign Live',
     reward: '+₦1,200',
@@ -65,7 +66,7 @@ const NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'product-review',
     title: 'Product Review',
-    duration: 15,
+    timeLabel: '15s',
     headline: 'Tecno X Infinix',
     description: 'Best Battery Endurance Under ₦300k',
     reward: '+₦2,500',
@@ -83,20 +84,31 @@ const GlobalNotifier = () => {
   const [authed, setAuthed] = useState(false)
   const [index, setIndex] = useState(0)
   const [visible, setVisible] = useState(false)
+  const [progress, setProgress] = useState(0)
 
-  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const waitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const tickTimer = useRef<ReturnType<typeof setInterval> | null>(null)
+  const finishTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const metaTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const wasAuthed = useRef(false)
 
   const clearTimers = useCallback(() => {
-    if (hideTimer.current) {
-      clearTimeout(hideTimer.current)
-      hideTimer.current = null
-    }
     if (waitTimer.current) {
       clearTimeout(waitTimer.current)
       waitTimer.current = null
+    }
+    if (tickTimer.current) {
+      clearInterval(tickTimer.current)
+      tickTimer.current = null
+    }
+    if (finishTimer.current) {
+      clearTimeout(finishTimer.current)
+      finishTimer.current = null
+    }
+    if (metaTimer.current) {
+      clearTimeout(metaTimer.current)
+      metaTimer.current = null
     }
   }, [])
 
@@ -137,6 +149,7 @@ const GlobalNotifier = () => {
   useEffect(() => {
     if (!authed) {
       setVisible(false)
+      setProgress(0)
       clearTimers()
       stopAudio()
       return
@@ -146,19 +159,69 @@ const GlobalNotifier = () => {
     clearTimers()
     stopAudio()
     setVisible(true)
+    setProgress(0)
 
     const audio = new Audio(item.audio)
+    audio.preload = 'auto'
     audio.volume = 0.55
     audioRef.current = audio
-    void audio.play().catch(() => undefined)
 
-    hideTimer.current = setTimeout(() => {
+    let started = false
+
+    const finish = () => {
+      clearTimers()
+      setProgress(100)
       setVisible(false)
       stopAudio()
       scheduleNext()
-    }, item.duration * 1000)
+    }
 
-    return clearTimers
+    const start = (seconds: number) => {
+      if (started) return
+      started = true
+
+      const totalMs = Math.max(800, seconds * 1000)
+      const startedAt = Date.now()
+
+      tickTimer.current = setInterval(() => {
+        const elapsed = Date.now() - startedAt
+        setProgress(Math.min(100, (elapsed / totalMs) * 100))
+      }, 50)
+
+      finishTimer.current = setTimeout(finish, totalMs)
+    }
+
+    const beginFromAudio = () => {
+      const seconds = audio.duration
+      start(
+        Number.isFinite(seconds) && seconds > 0 ? seconds : FALLBACK_SECONDS
+      )
+    }
+
+    const onLoadedMetadata = () => beginFromAudio()
+    const onError = () => start(FALLBACK_SECONDS)
+
+    audio.addEventListener('loadedmetadata', onLoadedMetadata)
+    audio.addEventListener('error', onError)
+
+    if (audio.readyState >= 1) {
+      beginFromAudio()
+    }
+
+    void audio.play().catch(() => undefined)
+
+    metaTimer.current = setTimeout(() => {
+      if (!started) start(FALLBACK_SECONDS)
+    }, 3000)
+
+    return () => {
+      audio.removeEventListener('loadedmetadata', onLoadedMetadata)
+      audio.removeEventListener('error', onError)
+      clearTimers()
+      audio.pause()
+      audio.currentTime = 0
+      if (audioRef.current === audio) audioRef.current = null
+    }
   }, [authed, index, clearTimers, scheduleNext, stopAudio])
 
   useEffect(() => () => stopAudio(), [stopAudio])
@@ -166,6 +229,7 @@ const GlobalNotifier = () => {
   const dismiss = useCallback(() => {
     clearTimers()
     setVisible(false)
+    setProgress(0)
     stopAudio()
 
     if (authed) {
@@ -189,12 +253,12 @@ const GlobalNotifier = () => {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 top-3 z-[85] flex justify-center px-3"
+      className="pointer-events-none fixed inset-x-0 top-16 z-[85] flex justify-center px-3"
     >
       <div className="notif-drop pointer-events-auto relative w-full max-w-[420px] overflow-hidden rounded-2xl border border-[#2f263a] bg-[#16121c]/95 shadow-[0_18px_50px_rgba(0,0,0,0.75)] backdrop-blur-md">
         <div
-          className="notif-progress pointer-events-none absolute left-0 top-0 z-10 h-[3px] bg-gradient-to-r from-[#FDE18B] via-[#E8B94A] to-[#C8961D] shadow-[0_0_10px_rgba(232,185,74,0.6)]"
-          style={{ animationDuration: `${item.duration}s` }}
+          className="pointer-events-none absolute left-0 top-0 z-10 h-[3px] bg-gradient-to-r from-[#FDE18B] via-[#E8B94A] to-[#C8961D] shadow-[0_0_10px_rgba(232,185,74,0.6)]"
+          style={{ width: `${progress}%` }}
         />
 
         <button
@@ -220,7 +284,7 @@ const GlobalNotifier = () => {
               </span>
               <span className="h-1 w-1 rounded-full bg-[#5b6270]" />
               <span className="text-[10px] font-medium text-[#8b95a5]">
-                {item.duration}s
+                {item.timeLabel}
               </span>
             </div>
 
