@@ -31,7 +31,6 @@ type NotificationItem = {
 }
 
 const GAP_MS = 30_000
-const FALLBACK_SECONDS = 8
 
 const NOTIFICATIONS: NotificationItem[] = [
   {
@@ -80,57 +79,81 @@ const NOTIFICATIONS: NotificationItem[] = [
   },
 ]
 
+type Phase = 'idle' | 'showing' | 'gap'
+
 const GlobalNotifier = () => {
   const [authed, setAuthed] = useState(false)
   const [index, setIndex] = useState(0)
   const [visible, setVisible] = useState(false)
   const [progress, setProgress] = useState(0)
 
-  const waitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const tickTimer = useRef<ReturnType<typeof setInterval> | null>(null)
-  const finishTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const metaTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const waitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const nextAtRef = useRef<number | null>(null)
+  const phaseRef = useRef<Phase>('idle')
+  const authedRef = useRef(false)
   const wasAuthed = useRef(false)
+  const visibleRef = useRef(false)
 
-  const clearTimers = useCallback(() => {
+  const clearWait = useCallback(() => {
     if (waitTimer.current) {
       clearTimeout(waitTimer.current)
       waitTimer.current = null
     }
-    if (tickTimer.current) {
-      clearInterval(tickTimer.current)
-      tickTimer.current = null
-    }
-    if (finishTimer.current) {
-      clearTimeout(finishTimer.current)
-      finishTimer.current = null
-    }
-    if (metaTimer.current) {
-      clearTimeout(metaTimer.current)
-      metaTimer.current = null
-    }
+    nextAtRef.current = null
   }, [])
 
   const stopAudio = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.pause()
-      audioRef.current.currentTime = 0
+    const audio = audioRef.current
+    if (audio) {
+      audio.onloadedmetadata = null
+      audio.ontimeupdate = null
+      audio.onended = null
+      audio.onerror = null
+      audio.pause()
+      audio.src = ''
       audioRef.current = null
     }
   }, [])
 
   const scheduleNext = useCallback(() => {
+    phaseRef.current = 'gap'
+    setVisible(false)
+    visibleRef.current = false
+    setProgress(0)
+    stopAudio()
+
+    const nextAt = Date.now() + GAP_MS
+    nextAtRef.current = nextAt
+    if (waitTimer.current) clearTimeout(waitTimer.current)
     waitTimer.current = setTimeout(() => {
+      nextAtRef.current = null
+      phaseRef.current = 'idle'
       setIndex((prev) => (prev + 1) % NOTIFICATIONS.length)
     }, GAP_MS)
-  }, [])
+  }, [stopAudio])
 
+  const finishCurrent = useCallback(() => {
+    if (phaseRef.current !== 'showing') return
+    scheduleNext()
+  }, [scheduleNext])
+
+  // Keep refs in sync for event handlers
+  useEffect(() => {
+    authedRef.current = authed
+  }, [authed])
+
+  useEffect(() => {
+    visibleRef.current = visible
+  }, [visible])
+
+  // Auth sync
   useEffect(() => {
     const syncAuth = () => {
       const next = Boolean(loadAppState().user)
       if (next && !wasAuthed.current) {
         setIndex(0)
+        phaseRef.current = 'idle'
       }
       wasAuthed.current = next
       setAuthed((prev) => (prev === next ? prev : next))
@@ -146,19 +169,27 @@ const GlobalNotifier = () => {
     }
   }, [])
 
+  // Main playback cycle
   useEffect(() => {
     if (!authed) {
-      setVisible(false)
-      setProgress(0)
-      clearTimers()
+      clearWait()
       stopAudio()
+      phaseRef.current = 'idle'
+      setVisible(false)
+      visibleRef.current = false
+      setProgress(0)
       return
     }
 
+    // Only start a showing phase when idle (initial or after gap advanced index)
+    if (phaseRef.current === 'gap') return
+
     const item = NOTIFICATIONS[index]
-    clearTimers()
+    clearWait()
     stopAudio()
+    phaseRef.current = 'showing'
     setVisible(true)
+    visibleRef.current = true
     setProgress(0)
 
     const audio = new Audio(item.audio)
@@ -166,76 +197,133 @@ const GlobalNotifier = () => {
     audio.volume = 0.55
     audioRef.current = audio
 
-    let started = false
+    const syncProgress = () => {
+      if (!audio.duration || !Number.isFinite(audio.duration)) return
+      const pct = Math.min(100, (audio.currentTime / audio.duration) * 100)
+      setProgress(pct)
+    }
 
-    const finish = () => {
-      clearTimers()
+    audio.onloadedmetadata = syncProgress
+    audio.ontimeupdate = syncProgress
+    audio.onended = () => {
       setProgress(100)
-      setVisible(false)
-      stopAudio()
-      scheduleNext()
+      finishCurrent()
+    }
+    audio.onerror = () => {
+      // If audio fails, still show briefly then move on
+      setProgress(100)
+      finishCurrent()
     }
 
-    const start = (seconds: number) => {
-      if (started) return
-      started = true
-
-      const totalMs = Math.max(800, seconds * 1000)
-      const startedAt = Date.now()
-
-      tickTimer.current = setInterval(() => {
-        const elapsed = Date.now() - startedAt
-        setProgress(Math.min(100, (elapsed / totalMs) * 100))
-      }, 50)
-
-      finishTimer.current = setTimeout(finish, totalMs)
-    }
-
-    const beginFromAudio = () => {
-      const seconds = audio.duration
-      start(
-        Number.isFinite(seconds) && seconds > 0 ? seconds : FALLBACK_SECONDS
-      )
-    }
-
-    const onLoadedMetadata = () => beginFromAudio()
-    const onError = () => start(FALLBACK_SECONDS)
-
-    audio.addEventListener('loadedmetadata', onLoadedMetadata)
-    audio.addEventListener('error', onError)
-
-    if (audio.readyState >= 1) {
-      beginFromAudio()
-    }
-
-    void audio.play().catch(() => undefined)
-
-    metaTimer.current = setTimeout(() => {
-      if (!started) start(FALLBACK_SECONDS)
-    }, 3000)
+    void audio.play().catch(() => {
+      // Autoplay may be blocked on resume; visibility/focus handlers will retry
+    })
 
     return () => {
-      audio.removeEventListener('loadedmetadata', onLoadedMetadata)
-      audio.removeEventListener('error', onError)
-      clearTimers()
+      // Only clean up audio listeners/timers for this run; don't kill gap timer on index changes that don't matter
+      audio.onloadedmetadata = null
+      audio.ontimeupdate = null
+      audio.onended = null
+      audio.onerror = null
       audio.pause()
-      audio.currentTime = 0
-      if (audioRef.current === audio) audioRef.current = null
+      if (audioRef.current === audio) {
+        audioRef.current = null
+      }
     }
-  }, [authed, index, clearTimers, scheduleNext, stopAudio])
+  }, [authed, index, clearWait, stopAudio, finishCurrent])
 
-  useEffect(() => () => stopAudio(), [stopAudio])
+  // Resume after app/tab switch - critical for Android
+  useEffect(() => {
+    const resumePlayback = () => {
+      if (document.visibilityState !== 'visible') {
+        // Pause while hidden so it resumes from the same spot
+        const audio = audioRef.current
+        if (phaseRef.current === 'showing' && audio && !audio.paused) {
+          audio.pause()
+        }
+        return
+      }
+
+      if (!authedRef.current) return
+
+      if (phaseRef.current === 'showing') {
+        const audio = audioRef.current
+        if (audio && audio.paused && !audio.ended) {
+          void audio.play().catch(() => undefined)
+        }
+      } else if (phaseRef.current === 'gap') {
+        const nextAt = nextAtRef.current
+        if (!nextAt) return
+        if (Date.now() >= nextAt) {
+          if (waitTimer.current) {
+            clearTimeout(waitTimer.current)
+            waitTimer.current = null
+          }
+          nextAtRef.current = null
+          phaseRef.current = 'idle'
+          setIndex((prev) => (prev + 1) % NOTIFICATIONS.length)
+        } else {
+          if (waitTimer.current) clearTimeout(waitTimer.current)
+          waitTimer.current = setTimeout(
+            () => {
+              nextAtRef.current = null
+              phaseRef.current = 'idle'
+              setIndex((prev) => (prev + 1) % NOTIFICATIONS.length)
+            },
+            Math.max(0, nextAt - Date.now())
+          )
+        }
+      }
+    }
+
+    const onInteraction = () => {
+      if (phaseRef.current === 'showing') {
+        const audio = audioRef.current
+        if (audio && audio.paused && !audio.ended) {
+          void audio.play().catch(() => undefined)
+        }
+      }
+    }
+
+    document.addEventListener('visibilitychange', resumePlayback)
+    window.addEventListener('focus', resumePlayback)
+    window.addEventListener('pageshow', resumePlayback)
+    window.addEventListener('pointerdown', onInteraction, { passive: true })
+    window.addEventListener('touchstart', onInteraction, { passive: true })
+    window.addEventListener('keydown', onInteraction)
+
+    return () => {
+      document.removeEventListener('visibilitychange', resumePlayback)
+      window.removeEventListener('focus', resumePlayback)
+      window.removeEventListener('pageshow', resumePlayback)
+      window.removeEventListener('pointerdown', onInteraction)
+      window.removeEventListener('touchstart', onInteraction)
+      window.removeEventListener('keydown', onInteraction)
+    }
+  }, [])
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      clearWait()
+      stopAudio()
+    }
+  }, [clearWait, stopAudio])
 
   const dismiss = useCallback(() => {
-    clearTimers()
+    if (phaseRef.current !== 'showing') return
+    clearWait()
     setVisible(false)
+    visibleRef.current = false
     setProgress(0)
-    stopAudio()
 
-    if (authed) {
+    if (authedRef.current) {
       scheduleNext()
+    } else {
+      phaseRef.current = 'idle'
+      stopAudio()
     }
-  }, [authed, clearTimers, scheduleNext, stopAudio])
+  }, [clearWait, scheduleNext, stopAudio])
 
   const open = useCallback(
     (route: string) => {
@@ -253,7 +341,7 @@ const GlobalNotifier = () => {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 top-16 z-[85] flex justify-center px-3"
+      className="pointer-events-none fixed inset-x-0 top-20 z-[85] flex justify-center px-3"
     >
       <div className="notif-drop pointer-events-auto relative w-full max-w-[420px] overflow-hidden rounded-2xl border border-[#2f263a] bg-[#16121c]/95 shadow-[0_18px_50px_rgba(0,0,0,0.75)] backdrop-blur-md">
         <div
