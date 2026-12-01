@@ -59,13 +59,16 @@ const readSessionEmail = (): string | null => {
   return window.localStorage.getItem(SESSION_KEY)
 }
 
+export const AUTH_CHANGE_EVENT = 'liora:auth-change'
+
 const writeSessionEmail = (email: string | null) => {
   if (typeof window === 'undefined') return
   if (email) {
     window.localStorage.setItem(SESSION_KEY, normalizeEmail(email))
-    return
+  } else {
+    window.localStorage.removeItem(SESSION_KEY)
   }
-  window.localStorage.removeItem(SESSION_KEY)
+  window.dispatchEvent(new Event(AUTH_CHANGE_EVENT))
 }
 
 export const loadAppState = (): AppState => {
