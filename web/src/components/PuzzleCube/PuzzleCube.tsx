@@ -7,7 +7,6 @@ interface Cubie {
   x: number
   y: number
   z: number
-  gold: boolean
 }
 
 interface Turn {
@@ -30,7 +29,6 @@ const initialCubies: Cubie[] = COORDS.flatMap((x) =>
       x,
       y,
       z,
-      gold: (x + y + z) % 2 === 0,
     }))
   )
 )
@@ -115,7 +113,7 @@ const PuzzleCube = () => {
           return (
             <div
               key={cubie.id}
-              className={`cubie${cubie.gold ? ' gold' : ''}`}
+              className="cubie"
               style={{ transform }}
             >
               {FACES.map((face) => (

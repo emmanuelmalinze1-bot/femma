@@ -18,9 +18,9 @@ const TELEGRAM_URL = 'https://t.me/Coachpretty1'
 const COUNTRIES = ['Cameroon', 'GHANA', 'Nigeria', 'South Africa']
 
 const BANK = {
-  name: 'Sterling',
-  accountNumber: '0145224795',
-  accountName: 'Nneka Nestor',
+  name: 'OPay',
+  accountNumber: '6109473130',
+  accountName: 'CHIBUZOR MERCY UBAALIGBE',
 }
 
 const goldButton =
