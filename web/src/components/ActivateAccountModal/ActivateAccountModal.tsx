@@ -17,10 +17,16 @@ const TELEGRAM_URL = 'https://t.me/Coachpretty1'
 
 const COUNTRIES = ['Cameroon', 'GHANA', 'Nigeria', 'South Africa']
 
-const BANK = {
+const DEFAULT_BANK = {
   name: 'OPay',
   accountNumber: '6109473130',
   accountName: 'CHIBUZOR MERCY UBAALIGBE',
+}
+
+const GHANA_BANK = {
+  name: 'Momo Payment Service Bank',
+  accountNumber: '0136022094',
+  accountName: 'CHIBUZOR UBA-ALIGBE',
 }
 
 const goldButton =
@@ -38,12 +44,14 @@ type ActivateAccountModalProps = {
 const ActivateAccountModal = ({ open, onClose }: ActivateAccountModalProps) => {
   const [tier, setTier] = useState<Tier>('shareholder')
   const [step, setStep] = useState<Step>('country')
+  const [selectedCountry, setSelectedCountry] = useState('Cameroon')
   const [secondsLeft, setSecondsLeft] = useState(15 * 60)
   const [copied, setCopied] = useState<CopyField | null>(null)
 
   useEffect(() => {
     if (!open) return undefined
     setStep('country')
+    setSelectedCountry('Cameroon')
     setCopied(null)
     setSecondsLeft(15 * 60)
     return undefined
@@ -65,7 +73,16 @@ const ActivateAccountModal = ({ open, onClose }: ActivateAccountModalProps) => {
 
   if (!open) return null
 
-  const amount = tier === 'shareholder' ? 15000 : 10000
+  const isGhana = selectedCountry === 'GHANA'
+  const amount = isGhana
+    ? tier === 'shareholder'
+      ? 230
+      : 170
+    : tier === 'shareholder'
+      ? 15000
+      : 10000
+  const currency = isGhana ? 'GHC' : 'NGN'
+  const bank = isGhana ? GHANA_BANK : DEFAULT_BANK
 
   const copyValue = async (value: string, field: CopyField) => {
     try {
@@ -189,7 +206,10 @@ const ActivateAccountModal = ({ open, onClose }: ActivateAccountModalProps) => {
                 <button
                   key={country}
                   type="button"
-                  onClick={() => setStep('bank')}
+                  onClick={() => {
+                    setSelectedCountry(country)
+                    setStep('bank')
+                  }}
                   className="group flex items-center justify-between rounded-lg border border-[#3b2f4a] bg-[#241b2e] px-3 py-2.5 transition hover:bg-[#2d2238]"
                 >
                   <span className="text-[12px] font-bold text-white transition group-hover:text-[#eab308]">
@@ -205,7 +225,7 @@ const ActivateAccountModal = ({ open, onClose }: ActivateAccountModalProps) => {
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-[12px] font-bold text-white">
                 <Building2 className="h-3.5 w-3.5 text-[#eab308]" />
-                Nigeria Bank
+                {isGhana ? 'Ghana Bank' : 'Nigeria Bank'}
               </div>
               <button
                 type="button"
@@ -222,7 +242,7 @@ const ActivateAccountModal = ({ open, onClose }: ActivateAccountModalProps) => {
                 <span className="text-[11px] text-[#8b95a5]">Amount</span>
                 <div className="flex items-center gap-2">
                   <span className="text-[12px] font-bold text-[#eab308]">
-                    NGN {amount.toLocaleString()}
+                    {currency} {amount.toLocaleString()}
                   </span>
                   <button
                     type="button"
@@ -242,7 +262,7 @@ const ActivateAccountModal = ({ open, onClose }: ActivateAccountModalProps) => {
               <div className="flex items-center justify-between">
                 <span className="text-[11px] text-[#8b95a5]">Bank</span>
                 <span className="text-[12px] font-bold uppercase text-white">
-                  {BANK.name}
+                  {bank.name}
                 </span>
               </div>
 
@@ -250,11 +270,11 @@ const ActivateAccountModal = ({ open, onClose }: ActivateAccountModalProps) => {
                 <span className="text-[11px] text-[#8b95a5]">Account No.</span>
                 <div className="flex items-center gap-2">
                   <span className="text-[12px] font-bold text-white">
-                    {BANK.accountNumber}
+                    {bank.accountNumber}
                   </span>
                   <button
                     type="button"
-                    onClick={() => copyValue(BANK.accountNumber, 'account')}
+                    onClick={() => copyValue(bank.accountNumber, 'account')}
                     aria-label="Copy account number"
                     className="text-[#8b95a5] transition hover:text-white"
                   >
@@ -270,7 +290,7 @@ const ActivateAccountModal = ({ open, onClose }: ActivateAccountModalProps) => {
               <div className="flex items-center justify-between">
                 <span className="text-[11px] text-[#8b95a5]">Name</span>
                 <span className="text-[11px] font-bold uppercase text-white">
-                  {BANK.accountName}
+                  {bank.accountName}
                 </span>
               </div>
             </div>
