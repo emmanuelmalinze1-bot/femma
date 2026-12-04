@@ -14,10 +14,11 @@ import { navigate } from '@redwoodjs/router'
 
 import { AUTH_CHANGE_EVENT, loadAppState } from 'src/lib/appState'
 import {
-  enableAudioBoost,
   getSharedAudio,
   primeAudio,
   resumeAudioContext,
+  setAudioInUse,
+  unlockAudio,
 } from 'src/lib/audioUnlock'
 
 type NotificationItem = {
@@ -110,12 +111,14 @@ const GlobalNotifier = () => {
     const audio = audioRef.current
     if (audio) {
       audio.onloadedmetadata = null
+      audio.onplaying = null
       audio.ontimeupdate = null
       audio.onended = null
       audio.onerror = null
       audio.pause()
       audioRef.current = null
     }
+    setAudioInUse(false)
   }, [])
 
   const scheduleNext = useCallback(() => {
@@ -134,8 +137,8 @@ const GlobalNotifier = () => {
 
   useEffect(() => {
     const prime = () => {
-      resumeAudioContext()
-      if (!authedRef.current) primeAudio()
+      unlockAudio()
+      primeAudio()
     }
     window.addEventListener('pointerdown', prime, { passive: true })
     window.addEventListener('touchstart', prime, { passive: true })
@@ -184,7 +187,6 @@ const GlobalNotifier = () => {
     const audio = getSharedAudio()
     if (!audio) return undefined
 
-    enableAudioBoost(audio)
     audio.src = item.audio
     audio.preload = 'auto'
     audio.volume = 1
@@ -195,6 +197,7 @@ const GlobalNotifier = () => {
       // Seeking can fail before metadata loads; ignore.
     }
     audioRef.current = audio
+    setAudioInUse(true)
 
     let finished = false
 
@@ -210,13 +213,13 @@ const GlobalNotifier = () => {
       safetyRef.current = setTimeout(finish, ms)
     }
 
-    audio.onloadedmetadata = () => {
+    audio.onplaying = () => {
       const duration = audio.duration
-      armSafety(
+      const remaining =
         Number.isFinite(duration) && duration > 0
-          ? duration * 1000 + 1500
-          : 8000
-      )
+          ? (duration - audio.currentTime) * 1000 + 1500
+          : MAX_SHOW_MS
+      armSafety(Math.max(remaining, 1500))
     }
 
     audio.ontimeupdate = () => {
@@ -232,7 +235,6 @@ const GlobalNotifier = () => {
 
     audio.onerror = () => armSafety(2500)
 
-    armSafety(MAX_SHOW_MS)
     void audio.play().catch(() => {
       setTimeout(() => {
         if (audioRef.current === audio) {

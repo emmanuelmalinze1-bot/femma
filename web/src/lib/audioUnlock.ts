@@ -5,6 +5,7 @@ const BOOST_GAIN = 2
 
 let sharedAudio: HTMLAudioElement | null = null
 let unlocked = false
+let inUse = false
 let audioContext: AudioContext | null = null
 let amplifierReady = false
 let amplifierFailed = false
@@ -51,16 +52,11 @@ const setupAmplifier = (audio: HTMLAudioElement) => {
     limiter.connect(audioContext.destination)
     amplifierReady = true
   } catch {
-    // Fall back to the element's native volume if Web Audio is unavailable.
     amplifierReady = false
     amplifierFailed = true
   }
 
   resumeAudioContext()
-}
-
-export const enableAudioBoost = (audio: HTMLAudioElement) => {
-  setupAmplifier(audio)
 }
 
 export const getSharedAudio = (): HTMLAudioElement | null => {
@@ -72,8 +68,20 @@ export const getSharedAudio = (): HTMLAudioElement | null => {
   return sharedAudio
 }
 
+export const unlockAudio = () => {
+  if (typeof window === 'undefined') return
+  const audio = getSharedAudio()
+  if (!audio) return
+  setupAmplifier(audio)
+  resumeAudioContext()
+}
+
+export const setAudioInUse = (value: boolean) => {
+  inUse = value
+}
+
 export const primeAudio = () => {
-  if (typeof window === 'undefined' || unlocked) return
+  if (typeof window === 'undefined' || unlocked || inUse) return
   const audio = getSharedAudio()
   if (!audio) return
   setupAmplifier(audio)
