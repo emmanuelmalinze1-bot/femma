@@ -13,7 +13,12 @@ import type { LucideIcon } from 'lucide-react'
 import { navigate } from '@redwoodjs/router'
 
 import { AUTH_CHANGE_EVENT, loadAppState } from 'src/lib/appState'
-import { getSharedAudio, primeAudio } from 'src/lib/audioUnlock'
+import {
+  enableAudioBoost,
+  getSharedAudio,
+  primeAudio,
+  resumeAudioContext,
+} from 'src/lib/audioUnlock'
 
 type NotificationItem = {
   id: string
@@ -129,6 +134,7 @@ const GlobalNotifier = () => {
 
   useEffect(() => {
     const prime = () => {
+      resumeAudioContext()
       if (!authedRef.current) primeAudio()
     }
     window.addEventListener('pointerdown', prime, { passive: true })
@@ -178,9 +184,10 @@ const GlobalNotifier = () => {
     const audio = getSharedAudio()
     if (!audio) return undefined
 
+    enableAudioBoost(audio)
     audio.src = item.audio
     audio.preload = 'auto'
-    audio.volume = 0.55
+    audio.volume = 1
     audio.muted = false
     try {
       audio.currentTime = 0
@@ -239,6 +246,7 @@ const GlobalNotifier = () => {
 
   useEffect(() => {
     const resumeAudio = () => {
+      resumeAudioContext()
       if (!authedRef.current || document.visibilityState !== 'visible') return
       const audio = audioRef.current
       if (audio && audio.paused && !audio.ended) {
