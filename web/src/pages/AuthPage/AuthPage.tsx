@@ -16,6 +16,7 @@ import { Link, navigate } from '@redwoodjs/router'
 
 import Logo from 'src/components/Logo'
 import { loginAccount, registerAccount } from 'src/lib/appState'
+import { primeAudio } from 'src/lib/audioUnlock'
 
 type Mode = 'register' | 'login'
 
@@ -49,6 +50,8 @@ const AuthPage = () => {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (submitting) return
+
+    primeAudio()
 
     const data = new FormData(event.currentTarget)
     const email = String(data.get('email') || '').trim()

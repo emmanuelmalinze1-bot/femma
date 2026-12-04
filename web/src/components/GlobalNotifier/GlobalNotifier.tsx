@@ -13,6 +13,7 @@ import type { LucideIcon } from 'lucide-react'
 import { navigate } from '@redwoodjs/router'
 
 import { AUTH_CHANGE_EVENT, loadAppState } from 'src/lib/appState'
+import { getSharedAudio, primeAudio } from 'src/lib/audioUnlock'
 
 type NotificationItem = {
   id: string
@@ -127,6 +128,21 @@ const GlobalNotifier = () => {
   }, [authed])
 
   useEffect(() => {
+    const prime = () => {
+      if (!authedRef.current) primeAudio()
+    }
+    window.addEventListener('pointerdown', prime, { passive: true })
+    window.addEventListener('touchstart', prime, { passive: true })
+    window.addEventListener('keydown', prime)
+
+    return () => {
+      window.removeEventListener('pointerdown', prime)
+      window.removeEventListener('touchstart', prime)
+      window.removeEventListener('keydown', prime)
+    }
+  }, [])
+
+  useEffect(() => {
     const syncAuth = () => {
       const next = Boolean(loadAppState().user)
       if (next && !wasAuthed.current) {
@@ -159,9 +175,18 @@ const GlobalNotifier = () => {
     setVisible(true)
     setProgress(0)
 
-    const audio = new Audio(item.audio)
+    const audio = getSharedAudio()
+    if (!audio) return undefined
+
+    audio.src = item.audio
     audio.preload = 'auto'
     audio.volume = 0.55
+    audio.muted = false
+    try {
+      audio.currentTime = 0
+    } catch {
+      // Seeking can fail before metadata loads; ignore.
+    }
     audioRef.current = audio
 
     let finished = false
@@ -201,7 +226,13 @@ const GlobalNotifier = () => {
     audio.onerror = () => armSafety(2500)
 
     armSafety(MAX_SHOW_MS)
-    void audio.play().catch(() => undefined)
+    void audio.play().catch(() => {
+      setTimeout(() => {
+        if (audioRef.current === audio) {
+          void audio.play().catch(() => undefined)
+        }
+      }, 500)
+    })
 
     return cleanup
   }, [authed, index, cleanup, scheduleNext])
