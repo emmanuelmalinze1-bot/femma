@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react'
 
-const TELEGRAM_URL = 'https://t.me/Coachpretty1'
+const TELEGRAM_URL = 'http://t.me/Official_Ceo_0147'
 
 const COUNTRIES = ['Cameroon', 'GHANA', 'Nigeria', 'South Africa']
 
