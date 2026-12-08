@@ -157,9 +157,6 @@ const WithdrawalModal = ({
     onWithdraw(numericAmount)
   }
 
-  const activationLocked =
-    activationRequired || (!activated && balance >= 50000)
-
   return (
     <div
       role="button"
@@ -207,39 +204,40 @@ const WithdrawalModal = ({
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#E8B94A]" />
             <div>
               <p className="mb-1 text-[11px] font-bold text-[#E8B94A]">
-                Minimum Withdrawal Threshold
+                {activationRequired
+                  ? 'Activate Account to Withdraw'
+                  : 'Minimum Withdrawal Threshold'}
               </p>
               <p className="text-[10px] leading-relaxed text-[#8b95a5]">
-                Minimum withdrawal threshold is{' '}
-                <span className="font-bold text-white">₦50,000</span>. Keep
-                completing daily recommendation tasks and sessions to reach it.
+                {activationRequired ? (
+                  <>
+                    You have reached the ₦50,000 minimum withdrawal threshold,
+                    but your account is not activated. Activate your account to
+                    unlock payouts.
+                  </>
+                ) : (
+                  <>
+                    Minimum withdrawal threshold is{' '}
+                    <span className="font-bold text-white">₦50,000</span>. Keep
+                    completing daily recommendation tasks and sessions to reach
+                    it.
+                  </>
+                )}
               </p>
+              {activationRequired && (
+                <button
+                  type="button"
+                  onClick={onActivate}
+                  className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-[12px] font-bold ${goldButton}`}
+                >
+                  <Crown className="h-4 w-4" /> Activate Account
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              )}
             </div>
           </div>
 
-          {activationLocked ? (
-            <section className="rounded-xl border border-[#3a2f17] bg-[#19130d] p-4 text-center">
-              <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full border border-[#E8B94A]/40 bg-[#E8B94A]/10 text-[#E8B94A]">
-                <Crown className="h-5 w-5" />
-              </span>
-              <h3 className="mb-1.5 text-[13px] font-bold text-white">
-                Activate Account to Withdraw
-              </h3>
-              <p className="mb-4 text-[10px] leading-relaxed text-[#8b95a5]">
-                You have reached the ₦50,000 minimum withdrawal threshold, but
-                your account is not activated. Activate your account to unlock
-                payouts.
-              </p>
-              <button
-                type="button"
-                onClick={onActivate}
-                className={`flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-[13px] font-bold ${goldButton}`}
-              >
-                <Crown className="h-4 w-4" /> Activate Account
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </section>
-          ) : (
+          {!activationRequired && (
             <>
               <section className="rounded-xl border border-[#2f263a] bg-[#16121c] p-4">
                 <div className="mb-4 flex items-center justify-between">
@@ -432,7 +430,7 @@ const WithdrawalModal = ({
           )}
         </div>
 
-        {!activationLocked && (
+        {!activationRequired && (
           <div className="border-t border-[#241b2f] px-5 py-4">
             <button
               type="button"
