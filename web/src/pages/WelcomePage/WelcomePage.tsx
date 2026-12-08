@@ -71,9 +71,9 @@ const MARKETS = [
 ]
 
 const RATES = [
-  { label: 'Recommend (~₦1,500)', rate: 1500 },
+  { label: 'Recommend (~₦10,000)', rate: 10000 },
   { label: 'AI-Robot (~₦2,800)', rate: 2800 },
-  { label: 'Ads Status (~₦1,200)', rate: 1200 },
+  { label: 'Ads Status (~₦5,000)', rate: 5000 },
 ]
 
 const SESSIONS = [3, 6, 10, 15, 24]
@@ -260,7 +260,7 @@ const WelcomePage = () => {
                 <span className="text-xs font-semibold text-white/80">
                   Daily Cavity Matchup
                 </span>
-                <span className="text-sm font-bold text-success">+₦1,500</span>
+                <span className="text-sm font-bold text-success">+₦10,000</span>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div className="rounded-xl border border-white/10 bg-white/[0.02] px-3 py-3 text-center text-sm font-semibold text-white/80">

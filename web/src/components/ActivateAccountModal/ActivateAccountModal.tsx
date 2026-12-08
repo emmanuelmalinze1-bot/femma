@@ -13,9 +13,9 @@ import {
   X,
 } from 'lucide-react'
 
-const TELEGRAM_URL = 'http://t.me/Official_Ceo_0147'
+const TELEGRAM_URL = 'https://t.me/CoachLuna01'
 
-const COUNTRIES = ['Cameroon', 'GHANA', 'Nigeria', 'South Africa']
+const COUNTRIES = ['Cameroon', 'Ghana', 'Nigeria', 'South Africa']
 
 const DEFAULT_BANK = {
   name: 'OPay',
@@ -23,10 +23,51 @@ const DEFAULT_BANK = {
   accountName: 'CHIBUZOR MERCY UBAALIGBE',
 }
 
-const GHANA_BANK = {
-  name: 'Momo Payment Service Bank',
-  accountNumber: '0136022094',
-  accountName: 'CHIBUZOR UBA-ALIGBE',
+type CountryConfig = {
+  currency: string
+  bankLabel: string
+  shareholder: number
+  entry: number
+  bank: { name: string; accountNumber: string; accountName: string } | null
+}
+
+const COUNTRY_CONFIG: Record<string, CountryConfig> = {
+  Cameroon: {
+    currency: 'XAF',
+    bankLabel: 'Cameroon Bank',
+    shareholder: 14000,
+    entry: 9000,
+    bank: {
+      name: 'MTN MOMO',
+      accountNumber: '680545817',
+      accountName: 'CHANCELINE NWANA',
+    },
+  },
+  Ghana: {
+    currency: 'GHC',
+    bankLabel: 'Ghana Bank',
+    shareholder: 230,
+    entry: 170,
+    bank: {
+      name: 'TELECEL',
+      accountNumber: '0504978574',
+      accountName: 'Emmanuel nartey Taye',
+    },
+  },
+  Nigeria: {
+    currency: 'NGN',
+    bankLabel: 'Nigeria Bank',
+    shareholder: 15000,
+    entry: 10000,
+    bank: DEFAULT_BANK,
+  },
+  'South Africa': {
+    currency: 'ZAR',
+    bankLabel: 'South Africa',
+    shareholder: 250,
+    entry: 200,
+    bank: null,
+  },
 }
 
 const goldButton =
@@ -73,16 +114,10 @@ const ActivateAccountModal = ({ open, onClose }: ActivateAccountModalProps) => {
 
   if (!open) return null
 
-  const isGhana = selectedCountry === 'GHANA'
-  const amount = isGhana
-    ? tier === 'shareholder'
-      ? 230
-      : 170
-    : tier === 'shareholder'
-      ? 15000
-      : 10000
-  const currency = isGhana ? 'GHC' : 'NGN'
-  const bank = isGhana ? GHANA_BANK : DEFAULT_BANK
+  const config = COUNTRY_CONFIG[selectedCountry] ?? COUNTRY_CONFIG.Nigeria
+  const amount = tier === 'shareholder' ? config.shareholder : config.entry
+  const currency = config.currency
+  const bank = config.bank
 
   const copyValue = async (value: string, field: CopyField) => {
     try {
@@ -157,7 +192,9 @@ const ActivateAccountModal = ({ open, onClose }: ActivateAccountModalProps) => {
               </span>
               <Crown className="h-3.5 w-3.5 text-[#eab308]" />
             </div>
-            <div className="mb-1 text-[15px] font-bold text-white">₦15,000</div>
+            <div className="mb-1 text-[15px] font-bold text-white">
+              {config.shareholder.toLocaleString()} {config.currency}
+            </div>
             <div
               className={`text-[9px] leading-tight ${
                 tier === 'shareholder' ? 'text-[#b3a08a]' : 'text-[#8b95a5]'
@@ -182,7 +219,9 @@ const ActivateAccountModal = ({ open, onClose }: ActivateAccountModalProps) => {
               </span>
               <ShieldCheck className="h-3.5 w-3.5 text-[#10b981]" />
             </div>
-            <div className="mb-1 text-[15px] font-bold text-white">₦10,000</div>
+            <div className="mb-1 text-[15px] font-bold text-white">
+              {config.entry.toLocaleString()} {config.currency}
+            </div>
             <div className="text-[9px] leading-tight text-[#8b95a5]">
               Standard account activation
             </div>
@@ -220,12 +259,12 @@ const ActivateAccountModal = ({ open, onClose }: ActivateAccountModalProps) => {
               ))}
             </div>
           </div>
-        ) : (
+        ) : bank ? (
           <div className="rounded-xl border border-[#2f263a] bg-[#110e15] p-4">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-[12px] font-bold text-white">
                 <Building2 className="h-3.5 w-3.5 text-[#eab308]" />
-                {isGhana ? 'Ghana Bank' : 'Nigeria Bank'}
+                {config.bankLabel}
               </div>
               <button
                 type="button"
@@ -242,7 +281,7 @@ const ActivateAccountModal = ({ open, onClose }: ActivateAccountModalProps) => {
                 <span className="text-[11px] text-[#8b95a5]">Amount</span>
                 <div className="flex items-center gap-2">
                   <span className="text-[12px] font-bold text-[#eab308]">
-                    {currency} {amount.toLocaleString()}
+                    {amount.toLocaleString()} {currency}
                   </span>
                   <button
                     type="button"
@@ -310,6 +349,36 @@ const ActivateAccountModal = ({ open, onClose }: ActivateAccountModalProps) => {
             >
               <CheckCircle2 className="h-4 w-4 text-[#10b981]" /> I have made my
               payment
+            </button>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-[#2f263a] bg-[#110e15] p-4">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-[12px] font-bold text-white">
+                <Building2 className="h-3.5 w-3.5 text-[#eab308]" />
+                {config.bankLabel}
+              </div>
+              <button
+                type="button"
+                onClick={() => setStep('country')}
+                className="flex items-center gap-1 text-[10px] font-medium text-[#eab308] hover:underline"
+              >
+                <ArrowLeft className="h-3 w-3" />
+                Change
+              </button>
+            </div>
+
+            <p className="mb-4 text-[11px] leading-relaxed text-[#8b95a5]">
+              Payment for South Africa is arranged directly with our team. Tap
+              below and we will guide you through your payment.
+            </p>
+
+            <button
+              type="button"
+              onClick={openTelegram}
+              className={`flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-[13px] font-bold ${goldButton}`}
+            >
+              Message us on Telegram <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         )}

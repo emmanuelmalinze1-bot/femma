@@ -25,7 +25,7 @@ export type StoredAccount = AppUser & {
 
 export const DEFAULT_APP_STATE: AppState = {
   user: null,
-  balance: 17500,
+  balance: 20000,
   todayEarnings: 0,
   completedTasks: [],
   adsClaimed: {},
@@ -53,6 +53,28 @@ const saveAccountStates = (states: Record<string, AppState>) => {
   if (typeof window === 'undefined') return
   window.localStorage.setItem(STATES_KEY, JSON.stringify(states))
 }
+
+const LEGACY_BALANCE_MIGRATION_KEY = 'liora_migration_balance_20000'
+
+const migrateLegacyBalance = () => {
+  if (typeof window === 'undefined') return
+  if (window.localStorage.getItem(LEGACY_BALANCE_MIGRATION_KEY) === 'done') {
+    return
+  }
+  const states = loadAccountStates()
+  let changed = false
+  Object.keys(states).forEach((email) => {
+    const state = states[email]
+    if (state && Number(state.balance) === 17500) {
+      states[email] = { ...state, balance: 20000 }
+      changed = true
+    }
+  })
+  if (changed) saveAccountStates(states)
+  window.localStorage.setItem(LEGACY_BALANCE_MIGRATION_KEY, 'done')
+}
+
+migrateLegacyBalance()
 
 const readSessionEmail = (): string | null => {
   if (typeof window === 'undefined') return null
@@ -246,7 +268,7 @@ export const signOut = () => {
 }
 
 const WEEKLY_DIVIDEND_DAY = 4
-export const WEEKLY_DIVIDEND_AMOUNT = 10000
+export const WEEKLY_DIVIDEND_AMOUNT = 20000
 
 export const getNextDividendDate = (from: Date = new Date()) => {
   const next = new Date(from)
