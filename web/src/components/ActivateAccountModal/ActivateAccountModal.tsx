@@ -18,9 +18,9 @@ const TELEGRAM_URL = 'https://t.me/CoachLuna01'
 const COUNTRIES = ['Cameroon', 'Ghana', 'Nigeria', 'South Africa']
 
 const DEFAULT_BANK = {
-  name: 'OPay',
-  accountNumber: '6109473130',
-  accountName: 'CHIBUZOR MERCY UBAALIGBE',
+  name: 'PalmPay',
+  accountNumber: '8979143593',
+  accountName: 'CHIBUZOR MERCY UBA-ALIGBE',
 }
 
 type CountryConfig = {
