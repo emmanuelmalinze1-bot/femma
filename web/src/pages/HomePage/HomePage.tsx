@@ -30,6 +30,7 @@ import {
   getUserInitials,
   loadAppState,
   saveAppState,
+  TASK_RENEWAL_MS,
   WEEKLY_DIVIDEND_AMOUNT,
 } from 'src/lib/appState'
 
@@ -316,6 +317,27 @@ const HomePage = () => {
     return () => clearInterval(id)
   }, [])
 
+  useEffect(() => {
+    const id = setInterval(() => {
+      setAppState(loadAppState())
+    }, 30000)
+    return () => clearInterval(id)
+  }, [])
+
+  useEffect(() => {
+    if (
+      TASKS.every((t) => completedTasks.includes(t.id)) &&
+      !appState.tasksRenewAt
+    ) {
+      const next = {
+        ...appState,
+        tasksRenewAt: Date.now() + TASK_RENEWAL_MS,
+      }
+      saveAppState(next)
+      setAppState(next)
+    }
+  }, [appState, completedTasks])
+
   const firstActiveTaskIndex = TASKS.findIndex(
     (t) => !completedTasks.includes(t.id)
   )
@@ -402,11 +424,15 @@ const HomePage = () => {
         ? prev.completedTasks
         : [...prev.completedTasks, activeTask.id]
       const nextToday = prev.todayEarnings + activeTask.reward
+      const allTasksDone = TASKS.every((t) => nextCompleted.includes(t.id))
       const next = {
         ...prev,
         completedTasks: nextCompleted,
         balance: prev.balance + activeTask.reward,
         todayEarnings: nextToday,
+        tasksRenewAt: allTasksDone
+          ? Date.now() + TASK_RENEWAL_MS
+          : prev.tasksRenewAt,
       }
       saveAppState(next)
       setAppState(next)

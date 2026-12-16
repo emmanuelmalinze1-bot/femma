@@ -13,6 +13,22 @@ export type AppState = {
   adsClaimed: Record<string, boolean>
   adsTodayEarned: number
   dividendClaimedAt: number | null
+  tasksRenewAt: number | null
+  adsRenewAt: number | null
+}
+
+export const TASK_RENEWAL_MS = 20 * 60 * 60 * 1000
+
+const WEEKLY_DIVIDEND_DAY = 4
+
+export const getNextDividendDate = (from: Date = new Date()) => {
+  const next = new Date(from)
+  const currentDay = next.getDay()
+  let daysUntil = (WEEKLY_DIVIDEND_DAY - currentDay + 7) % 7
+  if (daysUntil === 0) daysUntil = 7
+  next.setDate(next.getDate() + daysUntil)
+  next.setHours(0, 0, 0, 0)
+  return next
 }
 
 const ACCOUNTS_KEY = 'liora_accounts'
@@ -33,6 +49,36 @@ export const DEFAULT_APP_STATE: AppState = {
   adsClaimed: {},
   adsTodayEarned: 0,
   dividendClaimedAt: null,
+  tasksRenewAt: null,
+  adsRenewAt: null,
+}
+
+const applyDueRenewals = (state: AppState): AppState => {
+  const now = Date.now()
+  let next = state
+  if (next.tasksRenewAt && now >= next.tasksRenewAt) {
+    next = {
+      ...next,
+      completedTasks: [],
+      todayEarnings: 0,
+      tasksRenewAt: null,
+    }
+  }
+  if (next.adsRenewAt && now >= next.adsRenewAt) {
+    next = {
+      ...next,
+      adsClaimed: {},
+      adsTodayEarned: 0,
+      adsRenewAt: null,
+    }
+  }
+  if (
+    next.dividendClaimedAt &&
+    now >= getNextDividendDate(new Date(next.dividendClaimedAt)).getTime()
+  ) {
+    next = { ...next, dividendClaimedAt: null }
+  }
+  return next
 }
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase()
@@ -111,7 +157,14 @@ export const loadAppState = (): AppState => {
     email: account.email,
   }
   const stored = loadAccountStates()[sessionEmail]
-  return { ...DEFAULT_APP_STATE, ...(stored ?? {}), user }
+  const base = { ...DEFAULT_APP_STATE, ...(stored ?? {}), user }
+  const normalized = applyDueRenewals(base)
+  if (normalized !== base) {
+    const states = loadAccountStates()
+    states[sessionEmail] = normalized
+    saveAccountStates(states)
+  }
+  return normalized
 }
 
 export const saveAppState = (state: AppState) => {
@@ -269,18 +322,7 @@ export const signOut = () => {
   writeSessionEmail(null)
 }
 
-const WEEKLY_DIVIDEND_DAY = 4
 export const WEEKLY_DIVIDEND_AMOUNT = 20000
-
-export const getNextDividendDate = (from: Date = new Date()) => {
-  const next = new Date(from)
-  const currentDay = next.getDay()
-  let daysUntil = (WEEKLY_DIVIDEND_DAY - currentDay + 7) % 7
-  if (daysUntil === 0) daysUntil = 7
-  next.setDate(next.getDate() + daysUntil)
-  next.setHours(0, 0, 0, 0)
-  return next
-}
 
 export const formatDividendDate = (date: Date) =>
   date.toLocaleDateString('en-US', {

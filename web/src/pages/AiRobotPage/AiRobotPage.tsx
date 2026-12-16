@@ -351,6 +351,13 @@ const AiRobotPage = () => {
   const limit = 30000
 
   useEffect(() => {
+    const id = setInterval(() => {
+      setAppState(loadAppState())
+    }, 30000)
+    return () => clearInterval(id)
+  }, [])
+
+  useEffect(() => {
     if (activeTab !== 'markets' || view !== 'dashboard') return undefined
     setHandIndex(0)
     const id = setInterval(() => {

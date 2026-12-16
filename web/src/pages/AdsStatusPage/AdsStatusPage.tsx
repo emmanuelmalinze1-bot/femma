@@ -14,7 +14,12 @@ import {
 
 import { Link } from '@redwoodjs/router'
 
-import { getUserInitials, loadAppState, saveAppState } from 'src/lib/appState'
+import {
+  getUserInitials,
+  loadAppState,
+  saveAppState,
+  TASK_RENEWAL_MS,
+} from 'src/lib/appState'
 
 const CLAIM_SOUND = '/universfield-new-notification-064-494547.mp3'
 
@@ -216,15 +221,44 @@ const AdsStatusPage = () => {
     playClaimSound()
     const prev = loadAppState()
     if (prev.adsClaimed[currentStory.id]) return
+    const nextClaimed = {
+      ...prev.adsClaimed,
+      [currentStory.id]: true,
+    }
+    const allAdsClaimed = STORIES.every((s) => nextClaimed[s.id])
     const next = {
       ...prev,
-      adsClaimed: { ...prev.adsClaimed, [currentStory.id]: true },
+      adsClaimed: nextClaimed,
       adsTodayEarned: prev.adsTodayEarned + currentStory.reward,
       balance: prev.balance + currentStory.reward,
+      adsRenewAt: allAdsClaimed
+        ? Date.now() + TASK_RENEWAL_MS
+        : prev.adsRenewAt,
     }
     saveAppState(next)
     setAppState(next)
   }
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setAppState(loadAppState())
+    }, 30000)
+    return () => clearInterval(id)
+  }, [])
+
+  useEffect(() => {
+    if (
+      STORIES.every((s) => appState.adsClaimed?.[s.id]) &&
+      !appState.adsRenewAt
+    ) {
+      const next = {
+        ...appState,
+        adsRenewAt: Date.now() + TASK_RENEWAL_MS,
+      }
+      saveAppState(next)
+      setAppState(next)
+    }
+  }, [appState])
 
   const brandClaimed = (brandId: string) => {
     const brand = BRANDS.find((b) => b.id === brandId)
